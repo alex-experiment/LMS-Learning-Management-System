@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   Clock3,
   BookOpen,
+  ShieldCheck,
 } from "lucide-react";
 import logo from "../assets/logo.jpg";
 import Footer from "./Footer";
@@ -112,6 +113,9 @@ export default function StudentDetail() {
       csvLines.push("");
       
       // Student Metadata
+      if (student.studentId) {
+        csvLines.push(`Student ID,${student.studentId}`);
+      }
       csvLines.push(`Student Name,${student.fullName}`);
       csvLines.push(`Email Address,${student.email}`);
       csvLines.push(`Grade/Course,${gradeText}`);
@@ -222,6 +226,11 @@ export default function StudentDetail() {
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider backdrop-blur-md border border-white/10">
                 Student Profile
               </span>
+              {student.studentId && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 px-3.5 py-1.5 text-xs font-bold font-mono tracking-wider backdrop-blur-md">
+                  ID: {student.studentId}
+                </span>
+              )}
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider border backdrop-blur-md ${
                   isActive
@@ -320,6 +329,18 @@ export default function StudentDetail() {
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-250 truncate">{student.email}</p>
                   </div>
                 </div>
+                
+                {student.studentId && (
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 border border-slate-100 dark:border-slate-700/60 shrink-0">
+                      <ShieldCheck className="h-4.5 w-4.5 text-blue-500" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[9px] uppercase font-bold text-slate-400">Student ID</p>
+                      <p className="text-xs font-bold text-slate-700 dark:text-slate-200 font-mono tracking-wide">{student.studentId}</p>
+                    </div>
+                  </div>
+                )}
                 
                 <div className="flex items-center gap-3">
                   <div className="h-9 w-9 flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 border border-slate-100 dark:border-slate-700/60 shrink-0">

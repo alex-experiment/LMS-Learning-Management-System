@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { auth, db } from "../firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
@@ -23,6 +23,10 @@ import {
     Loader2,
     Camera,
     ShieldCheck,
+    RefreshCw,
+    UploadCloud,
+    X,
+    Image as ImageIcon,
 } from "lucide-react";
 
 /* ---------------- HELPERS ---------------- */
@@ -36,6 +40,47 @@ function passwordChecks(pw) {
         upper: /[A-Z]/.test(pw),
         num: /\d/.test(pw),
     };
+}
+
+function generateStudentId() {
+    const randomDigits = Math.floor(100000 + Math.random() * 900000);
+    return `EZ-${randomDigits}`;
+}
+
+function compressImage(file, maxWidth = 600, maxHeight = 600, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+                let { width, height } = img;
+                if (width > height) {
+                    if (width > maxWidth) {
+                        height = Math.round((height * maxWidth) / width);
+                        width = maxWidth;
+                    }
+                } else {
+                    if (height > maxHeight) {
+                        width = Math.round((width * maxHeight) / height);
+                        height = maxHeight;
+                    }
+                }
+
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, width, height);
+
+                const dataUrl = canvas.toDataURL("image/jpeg", quality);
+                resolve(dataUrl);
+            };
+            img.onerror = (err) => reject(err);
+        };
+        reader.onerror = (err) => reject(err);
+    });
 }
 
 /* ---------------- COMPONENTS ---------------- */
@@ -98,13 +143,171 @@ const TeacherCard = ({ t, selected, onToggle }) => (
     </button>
 );
 
+const ImagePicker = ({ image, onChange, error, isProcessing }) => {
+    const fileInputRef = useRef(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const [showUrlInput, setShowUrlInput] = useState(false);
+
+    const handleFile = (file) => {
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+            toast.error("Please upload a valid image file (PNG, JPG, WEBP)");
+            return;
+        }
+        onChange(file, false);
+    };
+
+    const handleDrop = (e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) handleFile(file);
+    };
+
+    return (
+        <div className="space-y-1.5 md:col-span-2">
+            <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 ml-1 flex items-center gap-1.5">
+                    <Camera className="w-4 h-4 text-blue-500" />
+                    Student Profile Photo
+                </label>
+                <button
+                    type="button"
+                    onClick={() => setShowUrlInput(!showUrlInput)}
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
+                >
+                    {showUrlInput ? "Upload Photo Instead" : "Paste Image URL Instead"}
+                </button>
+            </div>
+
+            {showUrlInput ? (
+                <div className="relative group">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <ImageIcon className="h-5 w-5 text-slate-400 dark:text-slate-500 group-focus-within:text-blue-500 transition-colors" />
+                    </div>
+                    <input
+                        type="url"
+                        placeholder="Paste image URL (https://...)"
+                        value={image}
+                        onChange={(e) => onChange(e.target.value, true)}
+                        className={`block w-full pl-11 pr-4 py-3 bg-white dark:bg-slate-950/60 text-slate-900 dark:text-slate-100 border rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 transition-all placeholder-slate-400 dark:placeholder-slate-500 ${
+                            error ? "border-red-500 bg-red-50 dark:bg-red-950/30" : "border-slate-200 dark:border-slate-800"
+                        }`}
+                    />
+                </div>
+            ) : (
+                <div
+                    onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                    className={`relative p-5 rounded-2xl border-2 border-dashed transition-all ${
+                        isDragging
+                            ? "border-blue-500 bg-blue-50/50 dark:bg-blue-950/40 shadow-inner"
+                            : error
+                            ? "border-red-400 dark:border-red-500/50 bg-red-50/30 dark:bg-red-950/20"
+                            : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 hover:border-blue-400 dark:hover:border-blue-600"
+                    }`}
+                >
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleFile(file);
+                            e.target.value = "";
+                        }}
+                    />
+
+                    {image ? (
+                        <div className="flex flex-col sm:flex-row items-center gap-4">
+                            <div className="relative group shrink-0">
+                                <img
+                                    src={image}
+                                    alt="Student Preview"
+                                    className="h-20 w-20 rounded-2xl object-cover border-2 border-blue-500 shadow-md ring-2 ring-blue-500/20"
+                                />
+                                {isProcessing && (
+                                    <div className="absolute inset-0 bg-black/50 rounded-2xl flex items-center justify-center">
+                                        <Loader2 className="h-6 w-6 text-white animate-spin" />
+                                    </div>
+                                )}
+                            </div>
+                            <div className="flex-1 min-w-0 text-center sm:text-left">
+                                <div className="flex items-center justify-center sm:justify-start gap-2">
+                                    <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                                        Profile Photo Selected
+                                    </span>
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                                </div>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    Photo has been optimized for your profile.
+                                </p>
+                                <div className="flex items-center justify-center sm:justify-start gap-4 mt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer flex items-center gap-1"
+                                    >
+                                        <Camera className="w-3.5 h-3.5" />
+                                        Change Photo
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onChange("", true)}
+                                        className="text-xs font-bold text-red-500 hover:text-red-600 transition-colors cursor-pointer flex items-center gap-1"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ) : (
+                        <div
+                            onClick={() => fileInputRef.current?.click()}
+                            className="flex flex-col sm:flex-row items-center justify-center gap-4 py-3 text-center sm:text-left cursor-pointer group"
+                        >
+                            <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-200/80 dark:border-blue-800/80 group-hover:scale-105 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/60 transition-all shadow-sm">
+                                {isProcessing ? (
+                                    <Loader2 className="h-7 w-7 animate-spin text-blue-600 dark:text-blue-400" />
+                                ) : (
+                                    <UploadCloud className="h-7 w-7" />
+                                )}
+                            </div>
+                            <div>
+                                <p className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                    Click to choose photo or drag & drop here
+                                </p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    PNG, JPG, JPEG, WEBP (automatically optimized)
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {error && (
+                <p className="text-xs font-bold text-red-500 dark:text-red-400 ml-1">
+                    {error}
+                </p>
+            )}
+        </div>
+    );
+};
+
 /* ---------------- MAIN ---------------- */
 
 function Signup() {
     const navigate = useNavigate();
 
     const [formData, setFormData] = useState({
-        studentId: "",
+        studentId: generateStudentId(),
         fullName: "",
         course: "",
         grade: "",
@@ -125,7 +328,56 @@ function Signup() {
     const [tQuery, setTQuery] = useState("");
     const [tLoading, setTLoading] = useState(true);
     const [loading, setLoading] = useState(false);
+    const [isImageProcessing, setIsImageProcessing] = useState(false);
     const [errors, setErrors] = useState({});
+
+    // Ensure studentId is always present
+    useEffect(() => {
+        if (!formData.studentId) {
+            setFormData((prev) => ({
+                ...prev,
+                studentId: generateStudentId(),
+            }));
+        }
+    }, [formData.studentId]);
+
+    const handleImageSelect = async (value, isRawUrl = false) => {
+        if (isRawUrl) {
+            setFormData((prev) => ({ ...prev, studentImage: value }));
+            if (errors.studentImage && value) {
+                setErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.studentImage;
+                    return next;
+                });
+            }
+            return;
+        }
+
+        const file = value;
+        if (!file) {
+            setFormData((prev) => ({ ...prev, studentImage: "" }));
+            return;
+        }
+
+        try {
+            setIsImageProcessing(true);
+            const compressed = await compressImage(file, 600, 600, 0.8);
+            setFormData((prev) => ({ ...prev, studentImage: compressed }));
+            if (errors.studentImage) {
+                setErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.studentImage;
+                    return next;
+                });
+            }
+        } catch (err) {
+            console.error("Failed to process image:", err);
+            toast.error("Failed to process image file");
+        } finally {
+            setIsImageProcessing(false);
+        }
+    };
 
     /* -------- Fetch Teachers -------- */
 
@@ -163,7 +415,6 @@ function Signup() {
 
     const validate = () => {
         const e = {};
-        if (!formData.studentId) e.studentId = "Required";
         if (!formData.fullName) e.fullName = "Required";
         if (!formData.course) e.course = "Select course";
         if (
@@ -178,7 +429,7 @@ function Signup() {
         if (!formData.birthday) e.birthday = "Required";
         if (!formData.school) e.school = "Required";
         if (!formData.studentImage)
-            e.studentImage = "Image URL required";
+            e.studentImage = "Please select or upload a student profile photo";
         if (!emailRx.test(formData.email))
             e.email = "Invalid email";
 
@@ -219,8 +470,11 @@ function Signup() {
                     formData.password
                 );
 
+            const finalStudentId = formData.studentId || generateStudentId();
+
             await setDoc(doc(db, "students", user.uid), {
                 ...formData,
+                studentId: finalStudentId,
                 role: "student",
                 status: "pending",
                 preferredTeachers: selectedTeacherIds.map(
@@ -286,17 +540,42 @@ function Signup() {
                             </h2>
 
                             <div className="grid md:grid-cols-2 gap-6">
-                                <ModernInput
-                                    label="Student ID"
-                                    icon={ShieldCheck}
-                                    error={errors.studentId}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            studentId: e.target.value,
-                                        })
-                                    }
-                                />
+                                <div className="space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 ml-1">
+                                            Student ID
+                                        </label>
+                                        <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                                            Auto Generated
+                                        </span>
+                                    </div>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                            <ShieldCheck className="h-5 w-5 text-blue-500" />
+                                        </div>
+                                        <input
+                                            type="text"
+                                            readOnly
+                                            value={formData.studentId}
+                                            className="block w-full pl-11 pr-11 py-3 bg-slate-50 dark:bg-slate-950/40 text-blue-600 dark:text-blue-400 font-mono font-bold tracking-wider border border-slate-200 dark:border-slate-800 rounded-2xl outline-none cursor-default select-all"
+                                        />
+                                        <button
+                                            type="button"
+                                            title="Generate new ID"
+                                            onClick={() => {
+                                                const newId = generateStudentId();
+                                                setFormData((prev) => ({
+                                                    ...prev,
+                                                    studentId: newId,
+                                                }));
+                                                toast.info(`Generated new Student ID: ${newId}`);
+                                            }}
+                                            className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                                        >
+                                            <RefreshCw className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                </div>
 
                                 <ModernInput
                                     label="Full Name"
@@ -454,16 +733,11 @@ function Signup() {
                                     }
                                 />
 
-                                <ModernInput
-                                    label="Student Image URL"
-                                    icon={Camera}
+                                <ImagePicker
+                                    image={formData.studentImage}
+                                    onChange={handleImageSelect}
                                     error={errors.studentImage}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            studentImage: e.target.value,
-                                        })
-                                    }
+                                    isProcessing={isImageProcessing}
                                 />
                             </div>
                         </div>

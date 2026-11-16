@@ -97,7 +97,7 @@ function Dashboard() {
 
     try {
       // 1. Prepare CSV headers and records
-      const headers = ["Student Name", "Email Address", "Grade/Course", "Status", "Academic Marks & Scores"];
+      const headers = ["Student ID", "Student Name", "Email Address", "Grade/Course", "Status", "Academic Marks & Scores"];
       
       const rows = filteredStudents.map((student) => {
         const gradeText = student.grade
@@ -125,6 +125,7 @@ function Dashboard() {
         };
 
         return [
+          cleanVal(student.studentId || "N/A"),
           cleanVal(student.fullName),
           cleanVal(student.email),
           cleanVal(gradeText),
@@ -911,10 +912,17 @@ function Dashboard() {
                                     >
                                       {student.fullName}
                                     </Link>
-                                    <p className="text-xs text-slate-400 truncate mt-0.5 flex items-center gap-1">
-                                      <Mail className="h-3 w-3" />
-                                      {student.email}
-                                    </p>
+                                    <div className="flex items-center gap-2 mt-0.5">
+                                      <p className="text-xs text-slate-400 truncate flex items-center gap-1">
+                                        <Mail className="h-3 w-3" />
+                                        {student.email}
+                                      </p>
+                                      {student.studentId && (
+                                        <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded border border-blue-100/80">
+                                          {student.studentId}
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-2">
@@ -1037,10 +1045,17 @@ function Dashboard() {
                                   {student.fullName}
                                 </Link>
 
-                                <p className="text-xs text-slate-500 truncate flex items-center gap-1.5 mt-1 font-medium">
-                                  <Mail className="h-3.5 w-3.5 text-slate-400" />
-                                  {student.email}
-                                </p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <p className="text-xs text-slate-500 truncate flex items-center gap-1.5 font-medium">
+                                    <Mail className="h-3.5 w-3.5 text-slate-400" />
+                                    {student.email}
+                                  </p>
+                                  {student.studentId && (
+                                    <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded border border-blue-100/80">
+                                      {student.studentId}
+                                    </span>
+                                  )}
+                                </div>
 
                                 <div className="flex items-center gap-2 mt-2">
                                   <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 border border-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-660">
