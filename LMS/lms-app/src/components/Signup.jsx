@@ -480,6 +480,7 @@ function Signup() {
                 preferredTeachers: selectedTeacherIds.map(
                     (id) => ({ preferredTeacherId: id, status: "pending" })
                 ),
+                preferredTeacherIds: selectedTeacherIds,
                 createdAt: serverTimestamp(),
             });
 

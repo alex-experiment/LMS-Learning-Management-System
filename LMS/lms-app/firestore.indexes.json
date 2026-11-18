@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "students",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "preferredTeachers", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "grade", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "students",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "preferredTeachers", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "course", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

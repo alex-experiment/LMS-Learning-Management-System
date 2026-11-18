@@ -1,5 +1,6 @@
 // src/components/LandingPage.jsx
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   collection,
@@ -47,14 +48,71 @@ import {
 
 // Swiper
 import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation, Pagination, Autoplay, A11y } from "swiper/modules";
+import { Navigation, Pagination, Autoplay, A11y, EffectCoverflow } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
+import "swiper/css/effect-coverflow";
 
 /** Color system: Dark Blue / Light Blue / White **/
 
 // const HERO_BG_360 = "https://royalinstitute.org/wp-content/uploads/2021/03/Gampaha-RGB.jpg";
+
+const FALLBACK_STUDENT_IMG =
+  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=600";
+
+function resolveStudentPhoto(student) {
+  const raw =
+    student?.image ||
+    student?.imageUrl ||
+    student?.photoUrl ||
+    student?.studentImage ||
+    "";
+  if (!raw || typeof raw !== "string") return FALLBACK_STUDENT_IMG;
+  const trimmed = raw.trim();
+  if (!trimmed) return FALLBACK_STUDENT_IMG;
+
+  // Convert Google Drive share links into direct displayable images
+  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
+  if (driveFileMatch?.[1]) {
+    return `https://drive.google.com/thumbnail?id=${driveFileMatch[1]}&sz=w1000`;
+  }
+  const driveIdMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?.*id=([^&]+)/i);
+  if (driveIdMatch?.[1]) {
+    return `https://drive.google.com/thumbnail?id=${driveIdMatch[1]}&sz=w1000`;
+  }
+  return trimmed;
+}
+
+function getStudentRankLabel(student, index) {
+  if (student?.rank !== undefined && student?.rank !== null && String(student.rank).trim() !== "") {
+    const r = String(student.rank).trim();
+    return r.startsWith("#") ? `Rank ${r}` : `Rank #${r}`;
+  }
+  return `Rank #${index + 1}`;
+}
+
+function getStudentScoreLabel(student) {
+  const hasMarks =
+    student?.marks !== undefined &&
+    student?.marks !== null &&
+    student?.marks !== "";
+  const hasGrade =
+    student?.grade !== undefined &&
+    student?.grade !== null &&
+    String(student.grade).trim() !== "";
+
+  if (hasMarks && hasGrade) {
+    return `${student.marks}${typeof student.marks === "number" ? "%" : ""} • ${student.grade}`;
+  }
+  if (hasMarks) {
+    return `${student.marks}${typeof student.marks === "number" ? "%" : ""}`;
+  }
+  if (hasGrade) {
+    return String(student.grade);
+  }
+  return "Top Achiever";
+}
 
 const defaultTopStudents = [
   {
@@ -494,22 +552,37 @@ function LandingPage() {
   }, []);
 
   useEffect(() => {
-    // Query Firestore: TopStudents collection, order by marks descending
-    const q = query(collection(db, "TopStudents"), orderBy("marks", "desc"));
+    const q = query(collection(db, "TopStudents"));
     const unsub = onSnapshot(q, (snapshot) => {
-      const docsData = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
+      const docsData = snapshot.docs
+        .map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }))
+        .sort((a, b) => {
+          const aNum = typeof a.marks === "number" ? a.marks : Number(a.marks);
+          const bNum = typeof b.marks === "number" ? b.marks : Number(b.marks);
+          const aValid = !isNaN(aNum) && a.marks !== "" && a.marks !== null && a.marks !== undefined;
+          const bValid = !isNaN(bNum) && b.marks !== "" && b.marks !== null && b.marks !== undefined;
+          if (aValid && bValid && bNum !== aNum) return bNum - aNum;
+          if (aValid && !bValid) return -1;
+          if (!aValid && bValid) return 1;
+          const aTime = a.createdAt?.toMillis?.() || 0;
+          const bTime = b.createdAt?.toMillis?.() || 0;
+          return bTime - aTime;
+        });
       setStudents(docsData.length > 0 ? docsData : defaultTopStudents);
     });
 
     return () => unsub();
   }, []);
 
-  // Keyboard navigation for Top Students Photo Album Lightbox Modal
+  // Keyboard navigation & body scroll lock for Top Students Photo Album Lightbox Modal
   useEffect(() => {
     if (selectedStudentIndex === null) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         setSelectedStudentIndex(null);
@@ -524,7 +597,10 @@ function LandingPage() {
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [selectedStudentIndex, students.length]);
 
   return (
@@ -551,9 +627,30 @@ function LandingPage() {
                   <Typewriter text={t("landing.poweredBy")} delay={80} startDelay={2200} />
                 </span>
               </h1>
-              <p className="mt-4 text-lg text-blue-100 lg:text-xl">
+              <p className="mt-4 text-base sm:text-lg text-blue-100/95 leading-relaxed max-w-xl mx-auto lg:mx-0">
                 {t("landing.heroDesc")}
               </p>
+
+              {/* Institute Key Highlights */}
+              <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
+                {[
+                  { icon: FiAward, text: t("landing.heroFeature1") },
+                  { icon: FiBookOpenIcon, text: t("landing.heroFeature2") },
+                  { icon: FiTarget, text: t("landing.heroFeature3") },
+                  { icon: FiCheckCircle, text: t("landing.heroFeature4") },
+                ].map((item, idx) => {
+                  const IconComp = item.icon;
+                  return (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs sm:text-sm font-semibold text-white/95 ring-1 ring-white/15 backdrop-blur-md"
+                    >
+                      <IconComp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span>{item.text}</span>
+                    </span>
+                  );
+                })}
+              </div>
 
               <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row lg:justify-start">
                 <Link
@@ -682,104 +779,185 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* Top Students */}
+      {/* Top Students — Auto-Sliding Showcase Gallery */}
       <section
         id="top-students"
-        className="relative overflow-hidden bg-gradient-to-b from-white to-blue-50 dark:from-slate-950 dark:to-slate-900 py-20 scroll-mt-24 transition-colors duration-300"
+        className="relative overflow-hidden bg-gradient-to-b from-white via-blue-50/40 to-blue-50 dark:from-slate-950 dark:via-slate-900/90 dark:to-slate-900 py-20 scroll-mt-24 transition-colors duration-300"
       >
         {/* Background glow */}
         <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-24 left-1/3 h-72 w-72 rounded-full bg-blue-200/40 dark:bg-amber-500/10 blur-3xl" />
-          <div className="absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-blue-100/60 dark:bg-blue-900/20 blur-3xl" />
+          <div className="absolute -top-24 left-1/3 h-80 w-80 rounded-full bg-amber-300/20 dark:bg-amber-500/10 blur-3xl" />
+          <div className="absolute -bottom-24 right-1/4 h-80 w-80 rounded-full bg-blue-300/25 dark:bg-blue-900/20 blur-3xl" />
         </div>
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-12 text-center">
-            <h2 className="text-3xl font-bold text-blue-900 dark:text-white sm:text-4xl">
+          <div className="mb-12 flex flex-col items-center text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400 ring-1 ring-amber-200/80 dark:ring-amber-500/30 mb-3">
+              <FiAward className="w-3.5 h-3.5" />
+              Hall of Excellence • Gallery
+            </span>
+            <h2 className="text-3xl font-extrabold text-blue-950 dark:text-white sm:text-4xl tracking-tight">
               {t("landing.topStudents")}
             </h2>
-            <p className="mt-3 text-lg text-slate-600 dark:text-slate-350">
+            <p className="mt-3 text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl">
               {t("landing.topStudentsDesc")}
             </p>
           </div>
 
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {students.length === 0 && (
-              <p className="text-center text-slate-400 dark:text-slate-500 col-span-full">
-                No top students found.
-              </p>
-            )}
-
-            {students.map((s, index) => (
-              <article
-                key={s.id || index}
-                onClick={() => setSelectedStudentIndex(index)}
-                className="group relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900/90 p-6 shadow-sm dark:shadow-slate-950/60 ring-1 ring-blue-100 dark:ring-slate-800 transition duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:ring-amber-300 dark:hover:ring-amber-400/80 cursor-pointer"
+          {students.length === 0 ? (
+            <p className="text-center text-slate-400 dark:text-slate-500 py-12">
+              No top students found.
+            </p>
+          ) : (
+            <div className="relative">
+              {/* Custom Left / Right Gallery Controls */}
+              <button
+                type="button"
+                aria-label="Previous student"
+                className="top-students-prev hidden md:flex absolute -left-3 lg:-left-5 top-1/2 -translate-y-1/2 z-20 h-11 w-11 items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 shadow-lg ring-1 ring-slate-200 dark:ring-slate-700 hover:bg-amber-500 hover:text-white hover:ring-amber-500 transition-all duration-200 cursor-pointer active:scale-90"
               >
-                {/* Maximize Badge Overlay */}
-                <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition duration-300 bg-amber-500 text-white p-2 rounded-full shadow-lg scale-90 group-hover:scale-100 z-10">
-                  <FiMaximize2 className="w-4 h-4" />
-                </div>
+                <FiChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next student"
+                className="top-students-next hidden md:flex absolute -right-3 lg:-right-5 top-1/2 -translate-y-1/2 z-20 h-11 w-11 items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 shadow-lg ring-1 ring-slate-200 dark:ring-slate-700 hover:bg-amber-500 hover:text-white hover:ring-amber-500 transition-all duration-200 cursor-pointer active:scale-90"
+              >
+                <FiChevronRight className="w-5 h-5" />
+              </button>
 
-                {/* Student info */}
-                <div className="flex items-center gap-4">
-                  <div className="relative">
-                    <img
-                      src={s.image || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=600"}
-                      alt={s.name}
-                      className="h-24 w-24 rounded-full object-cover ring-4 ring-blue-200 dark:ring-slate-800 shadow-lg group-hover:ring-amber-400 dark:group-hover:ring-amber-400 group-hover:scale-105 transition duration-300"
-                      loading="lazy"
-                    />
-                    <div className="absolute bottom-0 right-0 bg-gradient-to-tr from-amber-500 to-yellow-400 text-white rounded-full p-1 shadow-md border-2 border-white dark:border-slate-900 flex items-center justify-center">
-                      <FiAward className="w-3.5 h-3.5" />
-                    </div>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-bold text-blue-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors truncate">
-                      {s.name}
-                    </h3>
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-400 truncate">
-                      Subject: <span className="text-slate-800 dark:text-slate-200 font-semibold">{s.subject}</span>
-                    </p>
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-900/50 shadow-xs">
-                      View Photo Album 📸
-                    </span>
-                  </div>
-                </div>
+              <Swiper
+                modules={[Navigation, Pagination, Autoplay, A11y, EffectCoverflow]}
+                effect="coverflow"
+                grabCursor={true}
+                centeredSlides={true}
+                loop={students.length >= 3}
+                preventClicks={false}
+                preventClicksPropagation={false}
+                speed={750}
+                autoplay={{
+                  delay: 2600,
+                  disableOnInteraction: false,
+                  pauseOnMouseEnter: true,
+                }}
+                coverflowEffect={{
+                  rotate: 6,
+                  stretch: 0,
+                  depth: 110,
+                  modifier: 1.4,
+                  slideShadows: false,
+                }}
+                navigation={{
+                  prevEl: ".top-students-prev",
+                  nextEl: ".top-students-next",
+                }}
+                pagination={{
+                  clickable: true,
+                  dynamicBullets: true,
+                }}
+                breakpoints={{
+                  0: { slidesPerView: 1.15, spaceBetween: 16 },
+                  640: { slidesPerView: 2, spaceBetween: 22 },
+                  1024: { slidesPerView: 3, spaceBetween: 28 },
+                }}
+                className="!pt-4 !pb-14 px-2"
+              >
+                {students.map((s, index) => {
+                  const scoreDisplay = getStudentScoreLabel(s);
+                  const rankDisplay = getStudentRankLabel(s, index);
+                  const photoSrc = resolveStudentPhoto(s);
 
-                {/* Marks, Grade, and instructor */}
-                <div className="mt-5 flex items-center justify-between rounded-2xl bg-blue-50/70 dark:bg-slate-800/60 group-hover:bg-amber-50/70 dark:group-hover:bg-amber-950/30 px-4 py-3 transition-colors">
-                  <div>
-                    <p className="text-xs uppercase font-extrabold tracking-wide text-slate-500 dark:text-slate-400">
-                      {s.marks !== undefined && s.marks !== null && s.marks !== "" && s.grade
-                        ? "Marks / Grade"
-                        : s.grade
-                        ? "Grade"
-                        : "Marks"}
-                    </p>
-                    <p className="text-xl sm:text-2xl font-black text-blue-800 dark:text-amber-400 group-hover:text-amber-700 dark:group-hover:text-amber-300">
-                      {s.marks !== undefined && s.marks !== null && s.marks !== ""
-                        ? `${s.marks}${typeof s.marks === "number" ? "%" : ""}`
-                        : ""}
-                      {s.marks !== undefined && s.marks !== null && s.marks !== "" && s.grade
-                        ? ` (${s.grade})`
-                        : s.grade && (s.marks === undefined || s.marks === null || s.marks === "")
-                        ? s.grade
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs uppercase font-extrabold tracking-wide text-slate-500 dark:text-slate-400">
-                      Instructor
-                    </p>
-                    <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-                      {s.instructor}
-                    </p>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                  return (
+                    <SwiperSlide key={s.id || index}>
+                      <article
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedStudentIndex(index)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedStudentIndex(index);
+                          }
+                        }}
+                        className="group relative h-[400px] sm:h-[430px] overflow-hidden rounded-3xl bg-slate-900 shadow-xl ring-1 ring-slate-200/70 dark:ring-slate-800 hover:ring-amber-400/90 transition-all duration-300 cursor-pointer select-none"
+                      >
+                        {/* Full-Bleed Portrait Photo */}
+                        <img
+                          src={photoSrc}
+                          alt={s.name || "Top Student"}
+                          onError={(e) => {
+                            if (e.currentTarget.src !== FALLBACK_STUDENT_IMG) {
+                              e.currentTarget.src = FALLBACK_STUDENT_IMG;
+                            }
+                          }}
+                          className="h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
+                        />
+
+                        {/* Transparent-to-Dark Photo Vignette (inline gradient so dark-mode CSS never turns it opaque) */}
+                        <div
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            background:
+                              "linear-gradient(to bottom, rgba(2,6,23,0.42) 0%, rgba(2,6,23,0) 40%, rgba(2,6,23,0.92) 100%)",
+                          }}
+                        />
+
+                        {/* Top Bar: Rank + Gold Result Ribbon + Expand Icon */}
+                        <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 z-10">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-3 py-1.5 text-[11px] font-black text-amber-300 backdrop-blur-md ring-1 ring-amber-400/40">
+                              {rankDisplay}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-3 py-1.5 text-xs font-black text-slate-950 shadow-lg shadow-amber-500/30">
+                              <FiAward className="w-3.5 h-3.5 shrink-0" />
+                              <span>{scoreDisplay}</span>
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedStudentIndex(index);
+                            }}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/25 group-hover:bg-amber-500 group-hover:text-slate-950 group-hover:scale-110 transition-all duration-300 cursor-pointer"
+                            title="View full photo & rank"
+                          >
+                            <FiMaximize2 className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Bottom Gallery Caption Overlay */}
+                        <div className="absolute bottom-0 left-0 right-0 p-5 z-10">
+                          <div className="rounded-2xl bg-slate-950/65 backdrop-blur-md border border-white/15 p-4 transition-all duration-300 group-hover:bg-slate-950/75">
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-400/20 border border-amber-300/30 px-2.5 py-0.5 text-[11px] font-bold text-amber-300 truncate">
+                                {s.subject || "Excellence Award"}
+                              </span>
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-200/90 shrink-0">
+                                Tap to zoom
+                              </span>
+                            </div>
+
+                            <h3 className="text-xl font-extrabold text-white tracking-tight truncate group-hover:text-amber-300 transition-colors">
+                              {s.name}
+                            </h3>
+
+                            {s.instructor && (
+                              <p className="mt-1 text-xs font-medium text-slate-200 truncate flex items-center gap-1.5">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+                                <span>Instructor: {s.instructor}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    </SwiperSlide>
+                  );
+                })}
+              </Swiper>
+            </div>
+          )}
         </div>
       </section>
       {/* Tutors Section */}
@@ -1363,12 +1541,14 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* Top Students Full-Screen Photo Album Spotlight Lightbox */}
-      {selectedStudentIndex !== null && students[selectedStudentIndex] && (
-        <div
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-slate-950/95 backdrop-blur-xl p-4 sm:p-6 overflow-y-auto animate-fade-in text-white selection:bg-amber-500 selection:text-black"
-          onClick={() => setSelectedStudentIndex(null)}
-        >
+      {/* Top Students Full-Screen Photo Album Spotlight Lightbox (Portaled to document.body so fixed positioning always fills viewport) */}
+      {selectedStudentIndex !== null &&
+        students[selectedStudentIndex] &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex flex-col items-center justify-between bg-slate-950/95 backdrop-blur-xl p-4 sm:p-6 overflow-y-auto animate-fade-in text-white selection:bg-amber-500 selection:text-black"
+            onClick={() => setSelectedStudentIndex(null)}
+          >
           {/* Lightbox Header Bar */}
           <div
             className="w-full max-w-6xl flex items-center justify-between py-2 border-b border-white/10 z-10 shrink-0"
@@ -1417,116 +1597,90 @@ function LandingPage() {
 
             {/* HUGE Portrait Photo Album Frame */}
             <div className="relative group flex-shrink-0">
-              <div className="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-amber-500 via-orange-500 to-yellow-400 blur-xl opacity-60 group-hover:opacity-100 transition duration-500 animate-pulse" />
-              
-              <div className="relative overflow-hidden rounded-3xl ring-4 ring-amber-400/60 shadow-2xl shadow-amber-500/20 bg-slate-900">
+              <div className="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-amber-500 via-orange-500 to-yellow-400 blur-xl opacity-50 group-hover:opacity-90 transition duration-500" />
+
+              <div className="relative overflow-hidden rounded-3xl ring-4 ring-amber-400/70 shadow-2xl shadow-amber-500/20 bg-slate-900">
                 <img
-                  src={
-                    students[selectedStudentIndex].image ||
-                    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=800"
-                  }
-                  alt={students[selectedStudentIndex].name}
-                  className="w-72 h-72 sm:w-96 sm:h-96 md:w-[400px] md:h-[400px] lg:w-[440px] lg:h-[440px] object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                  key={students[selectedStudentIndex].id || selectedStudentIndex}
+                  src={resolveStudentPhoto(students[selectedStudentIndex])}
+                  alt={students[selectedStudentIndex].name || "Top Student"}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== FALLBACK_STUDENT_IMG) {
+                      e.currentTarget.src = FALLBACK_STUDENT_IMG;
+                    }
+                  }}
+                  className="w-72 h-80 sm:w-96 sm:h-[400px] md:w-[400px] md:h-[420px] lg:w-[420px] lg:h-[450px] object-cover object-top transition-transform duration-500 group-hover:scale-105"
                 />
                 {/* Photo Frame Corner Badges */}
-                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-slate-950/80 px-3 py-1.5 text-xs font-black text-amber-400 backdrop-blur border border-amber-400/30">
+                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-slate-950/85 px-3.5 py-1.5 text-xs font-black text-amber-300 backdrop-blur-md border border-amber-400/40 shadow-lg z-10">
                   <FiAward className="w-4 h-4 text-amber-400" />
-                  Rank #{selectedStudentIndex + 1}
+                  <span>{getStudentRankLabel(students[selectedStudentIndex], selectedStudentIndex)}</span>
                 </div>
-                <div className="absolute bottom-4 right-4 inline-flex items-center gap-1 rounded-full bg-amber-500 px-3.5 py-1.5 text-sm font-black text-slate-950 shadow-xl">
-                  {students[selectedStudentIndex].marks !== undefined &&
-                  students[selectedStudentIndex].marks !== null &&
-                  students[selectedStudentIndex].marks !== ""
-                    ? `${students[selectedStudentIndex].marks}${
-                        typeof students[selectedStudentIndex].marks === "number"
-                          ? "%"
-                          : ""
-                      }`
-                    : ""}
-                  {students[selectedStudentIndex].marks !== undefined &&
-                  students[selectedStudentIndex].marks !== null &&
-                  students[selectedStudentIndex].marks !== "" &&
-                  students[selectedStudentIndex].grade
-                    ? ` • Grade ${students[selectedStudentIndex].grade}`
-                    : students[selectedStudentIndex].grade &&
-                      (students[selectedStudentIndex].marks === undefined ||
-                        students[selectedStudentIndex].marks === null ||
-                        students[selectedStudentIndex].marks === "")
-                    ? `Grade ${students[selectedStudentIndex].grade}`
-                    : ""}
+                <div className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-sm font-black text-slate-950 shadow-xl z-10">
+                  <span>{getStudentScoreLabel(students[selectedStudentIndex])}</span>
                 </div>
               </div>
             </div>
 
             {/* Student Details with HUGE Name */}
-            <div className="flex flex-col items-center lg:items-start text-center lg:text-left max-w-xl">
-              {/* Academic Excellence Badge */}
-              <span className="inline-flex items-center gap-2 rounded-full bg-amber-400/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-amber-300 border border-amber-400/30 mb-3">
-                ✨ Academic Excellence Award
-              </span>
+            <div className="flex flex-col items-center lg:items-start text-center lg:text-left max-w-xl w-full">
+              {/* Academic Excellence & Rank Badge */}
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-md">
+                  <FiAward className="w-3.5 h-3.5" />
+                  {getStudentRankLabel(students[selectedStudentIndex], selectedStudentIndex)}
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-amber-300 border border-amber-400/30">
+                  ✨ Academic Excellence Award
+                </span>
+              </div>
 
               {/* HUGE STUDENT NAME */}
-              <h2 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 tracking-tight leading-none drop-shadow-2xl mb-4">
+              <h2 className="text-3xl sm:text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 tracking-tight leading-tight drop-shadow-2xl mb-4">
                 {students[selectedStudentIndex].name}
               </h2>
 
               {/* Info Grid Pills */}
-              <div className="grid grid-cols-2 gap-3 w-full my-4 text-left">
-                <div className="rounded-2xl bg-white/5 border border-white/10 p-4 backdrop-blur">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Subject
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full my-4 text-left">
+                <div className="rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Rank
                   </p>
-                  <p className="text-lg font-black text-white mt-0.5">
-                    {students[selectedStudentIndex].subject}
+                  <p className="text-lg font-black text-amber-300 mt-0.5">
+                    {getStudentRankLabel(students[selectedStudentIndex], selectedStudentIndex)}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-white/5 border border-white/10 p-4 backdrop-blur">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    {students[selectedStudentIndex].marks !== undefined &&
-                    students[selectedStudentIndex].marks !== null &&
-                    students[selectedStudentIndex].marks !== "" &&
-                    students[selectedStudentIndex].grade
-                      ? "Score & Grade"
-                      : students[selectedStudentIndex].grade
-                      ? "Academic Grade"
-                      : "Score Rate"}
+                <div className="rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Result
                   </p>
                   <p className="text-lg font-black text-amber-400 mt-0.5">
-                    {students[selectedStudentIndex].marks !== undefined &&
-                    students[selectedStudentIndex].marks !== null &&
-                    students[selectedStudentIndex].marks !== ""
-                      ? `${students[selectedStudentIndex].marks}${
-                          typeof students[selectedStudentIndex].marks === "number"
-                            ? "%"
-                            : ""
-                        }`
-                      : ""}
-                    {students[selectedStudentIndex].marks !== undefined &&
-                    students[selectedStudentIndex].marks !== null &&
-                    students[selectedStudentIndex].marks !== "" &&
-                    students[selectedStudentIndex].grade
-                      ? ` (${students[selectedStudentIndex].grade})`
-                      : students[selectedStudentIndex].grade &&
-                        (students[selectedStudentIndex].marks === undefined ||
-                          students[selectedStudentIndex].marks === null ||
-                          students[selectedStudentIndex].marks === "")
-                      ? students[selectedStudentIndex].grade
-                      : ""}
+                    {getStudentScoreLabel(students[selectedStudentIndex])}
                   </p>
                 </div>
-                <div className="col-span-2 rounded-2xl bg-white/5 border border-white/10 p-4 backdrop-blur flex items-center justify-between">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Supervising Instructor
-                    </p>
-                    <p className="text-base font-bold text-slate-200 mt-0.5">
-                      {students[selectedStudentIndex].instructor}
-                    </p>
-                  </div>
-                  <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-400/40 flex items-center justify-center font-bold text-xl">
-                    🎓
-                  </div>
+                <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Subject
+                  </p>
+                  <p className="text-lg font-black text-white mt-0.5 truncate">
+                    {students[selectedStudentIndex].subject || "General"}
+                  </p>
                 </div>
+                {students[selectedStudentIndex].instructor && (
+                  <div className="col-span-2 sm:col-span-3 rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                        Supervising Instructor
+                      </p>
+                      <p className="text-base font-bold text-white mt-0.5">
+                        {students[selectedStudentIndex].instructor}
+                      </p>
+                    </div>
+                    <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-400/40 flex items-center justify-center font-bold text-xl">
+                      🎓
+                    </div>
+                  </div>
+                )}
               </div>
 
               <p className="text-sm text-slate-300 italic font-medium mt-1 leading-relaxed">
@@ -1557,21 +1711,28 @@ function LandingPage() {
               <button
                 key={st.id || idx}
                 onClick={() => setSelectedStudentIndex(idx)}
-                className={`relative group flex-shrink-0 transition duration-300 rounded-xl overflow-hidden cursor-pointer ${
-                  selectedStudentIndex === idx
+                className={`relative group flex-shrink-0 transition duration-300 rounded-xl overflow-hidden cursor-pointer ${selectedStudentIndex === idx
                     ? "ring-4 ring-amber-400 scale-110 shadow-lg shadow-amber-500/30"
-                    : "opacity-50 hover:opacity-100 hover:scale-105"
-                }`}
+                    : "opacity-55 hover:opacity-100 hover:scale-105"
+                  }`}
               >
                 <img
-                  src={
-                    st.image ||
-                    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200"
-                  }
-                  alt={st.name}
-                  className="w-12 h-12 sm:w-14 sm:h-14 object-cover"
+                  src={resolveStudentPhoto(st)}
+                  alt={st.name || "Student"}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== FALLBACK_STUDENT_IMG) {
+                      e.currentTarget.src = FALLBACK_STUDENT_IMG;
+                    }
+                  }}
+                  className="w-12 h-12 sm:w-14 sm:h-14 object-cover object-top"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end justify-center pb-0.5">
+                <div
+                  className="absolute inset-0 flex items-end justify-center pb-0.5"
+                  style={{
+                    background:
+                      "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 60%)",
+                  }}
+                >
                   <span className="text-[10px] font-black text-amber-300 truncate max-w-[50px]">
                     {st.name ? st.name.split(" ")[0] : "Student"}
                   </span>
@@ -1579,8 +1740,9 @@ function LandingPage() {
               </button>
             ))}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       <Footer />
     </div>

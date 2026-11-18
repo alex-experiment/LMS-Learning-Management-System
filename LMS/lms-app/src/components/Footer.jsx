@@ -260,8 +260,8 @@ export default function Footer() {
                     <div
                       key={`day-${day}`}
                       className={`h-6 w-full flex items-center justify-center text-xs font-semibold rounded-lg transition-all select-none relative group ${activeDay
-                          ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-md shadow-blue-500/20 scale-105"
-                          : "text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-md shadow-blue-500/20 scale-105"
+                        : "text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
                         }`}
                     >
                       {day}
@@ -279,13 +279,9 @@ export default function Footer() {
 
         </div>
 
-        {/* Footer Bottom copyright and notes */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-slate-500 text-xs font-medium">
-          <p>© {new Date().getFullYear()} EZone. {t("footer.allRightsReserved")}</p>
-          <p className="flex items-center gap-1">
-            <span>{t("footer.designedWith")}</span>
-            <span className="text-blue-500/70">❤</span>
-          </p>
+        {/* Footer Bottom copyright */}
+        <div className="mt-8 flex items-center justify-center text-center text-slate-500 text-xs font-medium">
+          <p>© 2027 EZone. {t("footer.allRightsReserved")}</p>
         </div>
       </div>
     </footer>

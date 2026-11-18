@@ -237,8 +237,22 @@ html.dark .text-blue-600 {
   color: #60a5fa !important;
 }
 
+html.dark .text-indigo-700 {
+  color: #a5b4fc !important;
+}
+
+html.dark .text-amber-600,
+html.dark .text-amber-700 {
+  color: #fbbf24 !important;
+}
+
+html.dark .text-sky-600,
+html.dark .text-sky-700 {
+  color: #38bdf8 !important;
+}
+
 html.dark .text-slate-400 {
-  color: #64748b !important;
+  color: #94a3b8 !important;
 }
 
 /* Borders, rings and dividers */
