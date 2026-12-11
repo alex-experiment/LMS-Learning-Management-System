@@ -27,6 +27,8 @@ import {
     UploadCloud,
     X,
     Image as ImageIcon,
+    Eye,
+    EyeOff,
 } from "lucide-react";
 
 /* ---------------- HELPERS ---------------- */
@@ -85,8 +87,8 @@ function compressImage(file, maxWidth = 600, maxHeight = 600, quality = 0.8) {
 
 /* ---------------- COMPONENTS ---------------- */
 
-const ModernInput = ({ label, icon: Icon, error, ...props }) => (
-    <div className="space-y-1.5">
+const ModernInput = ({ label, icon: Icon, error, rightElement, className = "", ...props }) => (
+    <div className={`space-y-1.5 ${className}`}>
         <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 ml-1">
             {label}
         </label>
@@ -96,9 +98,14 @@ const ModernInput = ({ label, icon: Icon, error, ...props }) => (
             </div>
             <input
                 {...props}
-                className={`block w-full pl-11 pr-4 py-3 bg-white dark:bg-slate-950/60 text-slate-900 dark:text-slate-100 border rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 transition-all placeholder-slate-400 dark:placeholder-slate-500 ${error ? "border-red-500 bg-red-50 dark:bg-red-950/30" : "border-slate-200 dark:border-slate-800"
+                className={`block w-full pl-11 ${rightElement ? "pr-11" : "pr-4"} py-3 bg-white dark:bg-slate-950/60 text-slate-900 dark:text-slate-100 border rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 transition-all placeholder-slate-400 dark:placeholder-slate-500 ${error ? "border-red-500 bg-red-50 dark:bg-red-950/30" : "border-slate-200 dark:border-slate-800"
                     }`}
             />
+            {rightElement && (
+                <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center">
+                    {rightElement}
+                </div>
+            )}
         </div>
         {error && (
             <p className="text-xs font-bold text-red-500 dark:text-red-400 ml-1">
@@ -329,6 +336,9 @@ function Signup() {
     const [tLoading, setTLoading] = useState(true);
     const [loading, setLoading] = useState(false);
     const [isImageProcessing, setIsImageProcessing] = useState(false);
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [errors, setErrors] = useState({});
 
     // Ensure studentId is always present
@@ -437,6 +447,12 @@ function Signup() {
         if (!(pw.len && pw.upper && pw.num))
             e.password =
                 "Min 8 chars, uppercase & number";
+
+        if (!confirmPassword) {
+            e.confirmPassword = "Re-enter your password";
+        } else if (formData.password !== confirmPassword) {
+            e.confirmPassword = "Passwords do not match";
+        }
 
         if (!formData.agree)
             e.agree = "Accept terms";
@@ -754,6 +770,9 @@ function Signup() {
                                 <ModernInput
                                     label="Email"
                                     icon={Mail}
+                                    type="email"
+                                    className="md:col-span-2"
+                                    placeholder="student@example.com"
                                     error={errors.email}
                                     onChange={(e) =>
                                         setFormData({
@@ -762,18 +781,90 @@ function Signup() {
                                         })
                                     }
                                 />
-                                <ModernInput
-                                    label="Password"
-                                    icon={Lock}
-                                    type="password"
-                                    error={errors.password}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            password: e.target.value,
-                                        })
-                                    }
-                                />
+                                <div className="space-y-1.5">
+                                    <ModernInput
+                                        label="Password"
+                                        icon={Lock}
+                                        type={showPassword ? "text" : "password"}
+                                        placeholder="Min 8 chars, uppercase & number"
+                                        value={formData.password}
+                                        error={errors.password}
+                                        onChange={(e) =>
+                                            setFormData({
+                                                ...formData,
+                                                password: e.target.value,
+                                            })
+                                        }
+                                        rightElement={
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowPassword((prev) => !prev)}
+                                                className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer p-1"
+                                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                                title={showPassword ? "Hide password" : "Show password"}
+                                            >
+                                                {showPassword ? (
+                                                    <EyeOff className="h-5 w-5" />
+                                                ) : (
+                                                    <Eye className="h-5 w-5" />
+                                                )}
+                                            </button>
+                                        }
+                                    />
+                                    {formData.password && (
+                                        <div className="flex flex-wrap gap-2 pl-1 pt-0.5 text-[11px] font-semibold">
+                                            <span className={passwordChecks(formData.password).len ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"}>
+                                                • 8+ chars
+                                            </span>
+                                            <span className={passwordChecks(formData.password).upper ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"}>
+                                                • Uppercase
+                                            </span>
+                                            <span className={passwordChecks(formData.password).num ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"}>
+                                                • Number
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <ModernInput
+                                        label="Re-enter Password"
+                                        icon={Lock}
+                                        type={showConfirmPassword ? "text" : "password"}
+                                        placeholder="Re-enter your password"
+                                        value={confirmPassword}
+                                        error={errors.confirmPassword}
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        rightElement={
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                                                className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer p-1"
+                                                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                                                title={showConfirmPassword ? "Hide password" : "Show password"}
+                                            >
+                                                {showConfirmPassword ? (
+                                                    <EyeOff className="h-5 w-5" />
+                                                ) : (
+                                                    <Eye className="h-5 w-5" />
+                                                )}
+                                            </button>
+                                        }
+                                    />
+                                    {confirmPassword && !errors.confirmPassword && (
+                                        <p
+                                            className={`text-[11px] font-semibold pl-1 ${
+                                                formData.password === confirmPassword
+                                                    ? "text-emerald-600 dark:text-emerald-400"
+                                                    : "text-red-500 dark:text-red-400"
+                                            }`}
+                                        >
+                                            {formData.password === confirmPassword
+                                                ? "✓ Passwords match"
+                                                : "Passwords do not match"}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
 
                             <label className="flex items-center gap-3 mt-6 text-sm text-slate-700 dark:text-slate-300 cursor-pointer font-medium">

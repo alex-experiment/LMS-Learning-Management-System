@@ -15,6 +15,7 @@ import { db } from "../firebase";
 import HERO_BG_360 from "../assets/landing.png"; // <-- adjust path/name as needed
 import logo from "../assets/logo.jpg";
 import Footer from "./Footer";
+import TimetableSection from "./TimetableSection";
 import { useLanguage } from "../context/LanguageContext";
 
 // Icons
@@ -778,6 +779,9 @@ function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Weekly Interactive Timetable & Live Classes (placed right below Hero) */}
+      <TimetableSection />
 
       {/* Top Students — Auto-Sliding Showcase Gallery */}
       <section
@@ -1805,6 +1809,7 @@ function Navbar({
         {/* Desktop nav */}
         <nav className="hidden items-center gap-1 xl:gap-1.5 lg:flex bg-slate-100/50 dark:bg-slate-900/40 p-1 rounded-2xl border border-slate-200/30 dark:border-slate-800/30">
           <NavButton id="home" icon={FiHome}>Home</NavButton>
+          <NavButton id="timetable" icon={FiClock}>Timetable</NavButton>
           <NavButton id="top-students" icon={FiAward}>Top Students</NavButton>
           <NavButton id="tutors" icon={FiUsers}>අපේ ඇදුරු මඩුල්ල</NavButton>
           <NavButton id="about" icon={FiInfo}>අපි ගැන විස්තර</NavButton>
@@ -1911,6 +1916,12 @@ function Navbar({
               className="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-blue-50"
             >
               Home
+            </button>
+            <button
+              onClick={() => scrollTo("timetable")}
+              className="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-blue-50"
+            >
+              පන්ති කාලසටහන (Timetable)
             </button>
             <button
               onClick={() => scrollTo("top-students")}

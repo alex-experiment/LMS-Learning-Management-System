@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import AddResourceFolderModal from "./AddResourceFolderModal";
 import PromoteGradeModal from "./PromoteGradeModal";
 import ChangePasswordModal from "./ChangePasswordModal";
+import TimetableModal from "./TimetableModal";
 import UpdateTeacherForm from "./UpdateTeacherForm";
 import LoadingSpinner from "./LoadingSpinner";
 
@@ -58,6 +59,7 @@ import {
   Download,
   RefreshCw,
   KeyRound,
+  CalendarClock,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -108,6 +110,7 @@ function Dashboard() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isTimetableModalOpen, setIsTimetableModalOpen] = useState(false);
   const [studentViewMode, setStudentViewMode] = useState("list");
 
   // Sidebar grade filters
@@ -1074,6 +1077,12 @@ function Dashboard() {
               label="Resources"
               accent="hover:text-emerald-600 dark:hover:text-emerald-400"
             />
+            <TopLink
+              onClick={() => setIsTimetableModalOpen(true)}
+              icon={<CalendarClock className="h-4 w-4 text-rose-500" />}
+              label="Timetable"
+              accent="hover:text-rose-600 dark:hover:text-rose-400"
+            />
 
             <div className="mx-1.5 h-5 w-px bg-slate-200 dark:bg-slate-700/80" />
 
@@ -1144,6 +1153,12 @@ function Dashboard() {
                   icon={<FolderPlus className="h-4.5 w-4.5 text-emerald-500" />}
                   iconBg="bg-emerald-50"
                   label="Resources"
+                />
+                <MobileLink
+                  onClick={() => { setIsTimetableModalOpen(true); setIsMenuOpen(false); }}
+                  icon={<CalendarClock className="h-4.5 w-4.5 text-rose-500" />}
+                  iconBg="bg-rose-50"
+                  label="Timetable"
                 />
               </div>
               <div className="border-t border-slate-100 px-4 py-3">
@@ -2328,6 +2343,12 @@ function Dashboard() {
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}
         onClose={() => setIsChangePasswordOpen(false)}
+      />
+      {/* Teacher Timetable Manager Modal */}
+      <TimetableModal
+        isOpen={isTimetableModalOpen}
+        onClose={() => setIsTimetableModalOpen(false)}
+        teacher={teacher}
       />
       {isEditProfileOpen && (
         <UpdateTeacherForm
