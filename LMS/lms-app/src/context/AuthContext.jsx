@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
-import { auth, db } from "../firebase";
+import { auth, db } from "../config/firebase";
 
 const AuthContext = createContext();
 

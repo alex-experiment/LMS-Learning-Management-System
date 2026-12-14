@@ -30,7 +30,7 @@ export const en = {
     allRightsReserved: "All rights reserved."
   },
   landing: {
-    trustedBy: "Trusted by 50k+ learners",
+    trustedBy: "Morawaka's Trusted Higher Educational Institute",
     instituteTitle: "Anuradha Higher Educational Institute Morawaka",
     poweredBy: "Powered by EZone",
     heroDesc: "Trusted academic guidance leading students toward outstanding results — past papers, study notes, exam progress tracking, and direct teacher support for Grade 6–11, O/L, and A/L learners in one place.",

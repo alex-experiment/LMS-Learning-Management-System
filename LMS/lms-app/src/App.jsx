@@ -2,34 +2,35 @@
 import React, { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner"; // 👈 ADD THIS
-import { auth } from "./firebase";
 
-import ThemeToggle from "./components/ThemeToggle"; // 👈 ADD THIS
-import LanguageToggle from "./components/LanguageToggle";
-import ScrollToTop from "./components/ScrollToTop";
+import ThemeToggle from "./components/common/ThemeToggle"; // 👈 ADD THIS
+import LanguageToggle from "./components/common/LanguageToggle";
+import ScrollToTop from "./components/common/ScrollToTop";
 
 import { useAuth } from "./context/AuthContext";
 
 // Lazy-loaded page components for Code Splitting & Performance
-const LandingPage = lazy(() => import("./components/LandingPage"));
-const Signup = lazy(() => import("./components/Signup"));
-const Login = lazy(() => import("./components/Login"));
-const Home = lazy(() => import("./components/Home"));
-const Dashboard = lazy(() => import("./components/Dashboard"));
-const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
-const Notices = lazy(() => import("./components/Notices"));
-const AllNotices = lazy(() => import("./components/AllNotices"));
-const Materials = lazy(() => import("./components/Materials"));
-const Homework = lazy(() => import("./components/Homework"));
-const FeedbackPage = lazy(() => import("./components/FeedbackPage"));
-const AskQuestion = lazy(() => import("./components/AskQuestion"));
-const Questions = lazy(() => import("./components/TeacherQuestions"));
-const TeacherFeedback = lazy(() => import("./components/TeacherFeedback"));
-const TeacherProfile = lazy(() => import("./components/TeacherProfile"));
-const TeacherNotes = lazy(() => import("./components/TeacherNotes"));
-const Downloads = lazy(() => import("./components/Downloads"));
-const StudentDetail = lazy(() => import("./components/StudentDetail"));
-const ManageResourceFolders = lazy(() => import("./components/ManageResourceFolders"));
+const LandingPage = lazy(() => import("./pages/public/LandingPage"));
+const Signup = lazy(() => import("./pages/auth/Signup"));
+const Login = lazy(() => import("./pages/auth/Login"));
+const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
+const Home = lazy(() => import("./pages/student/Home"));
+const Dashboard = lazy(() => import("./pages/teacher/Dashboard"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const Notices = lazy(() => import("./pages/teacher/Notices"));
+const AllNotices = lazy(() => import("./pages/public/AllNotices"));
+const Materials = lazy(() => import("./pages/teacher/Materials"));
+const Homework = lazy(() => import("./pages/teacher/Homework"));
+const FeedbackPage = lazy(() => import("./pages/public/FeedbackPage"));
+const AskQuestion = lazy(() => import("./pages/student/AskQuestion"));
+const Questions = lazy(() => import("./pages/teacher/TeacherQuestions"));
+const TeacherFeedback = lazy(() => import("./pages/teacher/TeacherFeedback"));
+const TeacherProfile = lazy(() => import("./pages/public/TeacherProfile"));
+const TeacherNotes = lazy(() => import("./pages/public/TeacherNotes"));
+const Downloads = lazy(() => import("./pages/public/Downloads"));
+const StudentDetail = lazy(() => import("./pages/teacher/StudentDetail"));
+const ManageResourceFolders = lazy(() => import("./pages/teacher/ManageResourceFolders"));
+const UnderConstruction = lazy(() => import("./pages/public/UnderConstruction"));
 
 // Fallback Loader for Page Transitions
 const PageLoader = () => (
@@ -73,14 +74,19 @@ function App() {
   return (
     <div className="min-h-screen flex flex-col">
       <ScrollToTop />
-      {/* Global Toast Provider */}
+      {/* Global Toast Provider — sleek bottom-right, non-intrusive */}
       <Toaster
-        position="top-center"
+        position="bottom-right"
         richColors
         closeButton
+        duration={2500}
+        visibleToasts={2}
         toastOptions={{
           style: {
-            borderRadius: "12px",
+            borderRadius: "16px",
+            fontSize: "13px",
+            fontWeight: 600,
+            boxShadow: "0 12px 30px -8px rgba(15, 23, 42, 0.25)",
           },
         }}
       />
@@ -97,6 +103,7 @@ function App() {
 
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/feedback" element={<FeedbackPage />} />
             <Route path="/teacher-feedback" element={<TeacherFeedback />} />
@@ -156,13 +163,8 @@ function App() {
               }
             />
 
-            {/* 404 */}
-            <Route
-              path="*"
-              element={
-                <h2 className="text-center mt-10">404 - Page Not Found</h2>
-              }
-            />
+            {/* Still Building / Fallback Page */}
+            <Route path="*" element={<UnderConstruction />} />
           </Routes>
         </Suspense>
       </div>
